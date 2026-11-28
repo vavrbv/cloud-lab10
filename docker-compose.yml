@@ -1,19 +1,64 @@
-version: '3'
+# Начиная с Docker Compose v2 указывать версию нет необходимости.
+# Для приложения из нескольких сервисов лучше указывать имя, которое будет использовано
+# как префикс для элементов приложения (контейнеры, тома, сети)
+name: "lab10"
+
+# Общие параметры для всех контейнеров приложения.
+x-common: &common
+  networks:
+    - app
+
+# Общие параметры сборки и запуска контейнеров-сервисов. Технически они одинаковы,
+# поэтому для них достаточно использовать один образ и менять переменные окружения
+# для разных экземпляров
+x-app: &app
+  <<: *common
+
+  build: ./app
+  image: lab10-app:latest
+  command: ["python3", "app.py"]
+
+# Общие переменные окружения приложения.
+x-app-env: &app-env
+  APP_HOST: "0.0.0.0"
+  APP_PORT: "8080"
+  APP_DEBUG: "false"
+
 services:
   app1:
-    build: ./app1
-    volumes:
-      - ./storage:/storage:ro
+    <<: *app
+  
+    environment:
+      <<: *app-env
+
+      SOURCE_APP: "app1"
 
   app2:
-    build: ./app2
-    volumes:
-      - ./storage:/storage:ro
+    <<: *app
+
+    environment:
+      <<: *app-env
+
+      SOURCE_APP: "app2"
 
   nginx:
+    <<: *common
+
     build: ./nginx
-    ports:
-    - "445:445"
+    environment:
+      APP_PORT: "8080"
+      NGINX_LISTEN_PORT: "443"
+      NGINX_SERVER_NAME: "localhost"
+
     depends_on:
       - app1
       - app2
+
+    ports:
+      # Стандартный SSL-порт из конфигурации - 443.
+      - "443:443"
+
+networks:
+  # Выделенная сеть изолирует контейнеры приложения от сети по умолчанию
+  # и позволяет сервисам обращаться друг к другу по именам.
+  app:
